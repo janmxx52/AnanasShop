@@ -35,6 +35,7 @@ Response contract hiện ở trạng thái hybrid. Admin API mới và route `50
 | GET | `/api/brands/{slug}` | Public | Implemented | Active brand detail; có conflict test cũ. |
 | POST | `/api/vouchers/check` | Public / Optional Auth | Implemented | Check voucher, không mutate usage. |
 | POST | `/api/orders/lookup` | Public | Implemented | `throttle:10,1`. |
+| POST | `/api/chatbot/message` | Public | Implemented | `throttle:8,1`; Gemini function calling, browser-owned transient conversation history. |
 | GET | `/api/cart` | Public / Optional Auth | Implemented | Guest/user cart. |
 | POST | `/api/cart/items` | Public / Optional Auth | Implemented | Add cart item. |
 | PUT | `/api/cart/items/{itemId}` | Public / Optional Auth | Implemented | Update quantity; `0` sẽ remove. |

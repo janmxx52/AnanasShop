@@ -239,6 +239,28 @@ Cart response không bọc trong `data`.
 | `500` | Lỗi hệ thống ngoài dự kiến. |
 | `501` | Route tồn tại nhưng chưa implement. |
 
+## 9.1. Shopping assistant
+
+`POST /api/chatbot/message` accepts a user message and up to eight recent `user`/`assistant` messages. Content is capped at 1,200 characters per message. The response uses the standard success envelope, with `data.message` and structured `data.products`. Requests are limited to eight per minute. Provider or configuration failures return a generic `503` envelope.
+
+Example request:
+
+```json
+{
+  "message": "Tìm giày trắng dưới 1 triệu",
+  "history": []
+}
+```
+
+Example response data:
+
+```json
+{
+  "message": "Mình tìm thấy một số sản phẩm phù hợp.",
+  "products": []
+}
+```
+
 ## 10. Field Notes
 
 - `PUT /api/auth/me` chỉ nhận `name`, `phone`, `avatar`; không đổi email.

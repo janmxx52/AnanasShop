@@ -8,6 +8,7 @@ import {
 } from '@/components/layout/HeaderMegaMenu'
 import { Button } from '@/components/ui/Button'
 import { useAuth } from '@/app/AuthContext'
+import { ChatbotWidget } from '@/components/chatbot/ChatbotWidget'
 
 const productMenuImages: HeaderMegaMenuImageItem[] = [
   {
@@ -352,6 +353,7 @@ export function MainLayout() {
       <main className="mx-auto w-full max-w-[1240px] px-4 py-6">
         <Outlet />
       </main>
+      <ChatbotWidget />
     </div>
   )
 }

@@ -2,14 +2,16 @@
 
 namespace Tests\Feature;
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
-use Tests\TestCase;
-use App\Models\Product;
-use App\Models\ProductVariant;
-use App\Models\ProductImage;
-use App\Models\Category;
 use App\Models\Brand;
+use App\Models\Category;
+use App\Models\Product;
+use App\Models\ProductImage;
+use App\Models\ProductVariant;
 use Carbon\Carbon;
+use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Tests\TestCase;
 
 class ProductPublicApiTest extends TestCase
 {
@@ -162,7 +164,7 @@ class ProductPublicApiTest extends TestCase
         ProductVariant::factory()->for($product)->create(['size' => 'M', 'color' => 'Black']);
         ProductImage::factory()->for($product)->create(['is_primary' => true]);
 
-        $resp = $this->getJson('/api/products/' . $product->slug);
+        $resp = $this->getJson('/api/products/'.$product->slug);
         $resp->assertStatus(200);
         $body = $resp->json();
         if (array_key_exists('data', $body)) {
@@ -176,7 +178,7 @@ class ProductPublicApiTest extends TestCase
         }
 
         $inactive = Product::factory()->create(['is_active' => false]);
-        $this->getJson('/api/products/' . $inactive->slug)->assertStatus(404);
+        $this->getJson('/api/products/'.$inactive->slug)->assertStatus(404);
 
         $this->getJson('/api/products/non-existent-slug')->assertStatus(404);
     }
@@ -196,7 +198,7 @@ class ProductPublicApiTest extends TestCase
 
         $expectedPrice = 105000.0;
 
-        $detailResponse = $this->getJson('/api/products/' . $product->slug);
+        $detailResponse = $this->getJson('/api/products/'.$product->slug);
         $detailResponse->assertStatus(200);
         $this->assertEquals($expectedPrice, (float) $detailResponse->json('data.variants.0.price'));
 
@@ -238,5 +240,55 @@ class ProductPublicApiTest extends TestCase
         $this->assertIsInt($saleIndex);
         $this->assertIsInt($regularIndex);
         $this->assertTrue($saleIndex < $regularIndex);
+    }
+
+    public function test_price_sorting_is_numeric_and_preserves_pagination_and_product_resource_data()
+    {
+        $products = collect([
+            Product::factory()->create(['name' => 'Sale Low', 'base_price' => 100, 'sale_price' => 50, 'is_active' => true]),
+            Product::factory()->create(['name' => 'Regular Mid', 'base_price' => 100, 'sale_price' => null, 'is_active' => true]),
+            Product::factory()->create(['name' => 'Sale High', 'base_price' => 300, 'sale_price' => 250, 'is_active' => true]),
+            Product::factory()->create(['name' => 'Regular High', 'base_price' => 400, 'sale_price' => null, 'is_featured' => true, 'is_active' => true]),
+        ]);
+        $productQueries = [];
+        DB::listen(function (QueryExecuted $query) use (&$productQueries) {
+            if (str_contains(strtolower($query->sql), 'from "products"')
+                && str_contains(strtolower($query->sql), 'order by')) {
+                $productQueries[] = strtolower($query->sql);
+            }
+        });
+
+        $ascPageOne = $this->getJson('/api/products?sort=price_asc&per_page=2&page=1')->assertOk();
+        $ascPageTwo = $this->getJson('/api/products?sort=price_asc&per_page=2&page=2')->assertOk();
+        $descPageOne = $this->getJson('/api/products?sort=price_desc&per_page=2&page=1')->assertOk();
+        $descPageTwo = $this->getJson('/api/products?sort=price_desc&per_page=2&page=2')->assertOk();
+        $featured = $this->getJson('/api/products?sort=featured&per_page=2')->assertOk();
+        $newest = $this->getJson('/api/products?sort=newest&per_page=2')->assertOk();
+
+        $ascendingSlugs = array_merge(
+            array_column($ascPageOne->json('data'), 'slug'),
+            array_column($ascPageTwo->json('data'), 'slug')
+        );
+        $descendingSlugs = array_merge(
+            array_column($descPageOne->json('data'), 'slug'),
+            array_column($descPageTwo->json('data'), 'slug')
+        );
+        $this->assertSame($products->pluck('slug')->all(), $ascendingSlugs);
+        $this->assertSame($products->pluck('slug')->reverse()->values()->all(), $descendingSlugs);
+        $this->assertSame(2, $ascPageOne->json('meta.per_page'));
+        $this->assertSame(2, $ascPageTwo->json('meta.current_page'));
+        $this->assertSame('Regular High', $featured->json('data.0.name'));
+        $this->assertSame(200, $newest->status());
+        $this->assertArrayHasKey('rating_avg', $ascPageOne->json('data.0'));
+        $this->assertArrayHasKey('review_count', $ascPageOne->json('data.0'));
+        $this->assertArrayHasKey('variants', $ascPageOne->json('data.0'));
+        $this->assertArrayHasKey('images', $ascPageOne->json('data.0'));
+
+        $this->assertNotEmpty($productQueries);
+        foreach ($productQueries as $sql) {
+            $this->assertStringNotContainsString('cast(', $sql);
+        }
+        $this->assertStringContainsString('coalesce(sale_price, base_price) asc', $productQueries[0]);
+        $this->assertStringContainsString('coalesce(sale_price, base_price) desc', $productQueries[2]);
     }
 }

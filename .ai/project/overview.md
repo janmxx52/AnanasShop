@@ -31,6 +31,7 @@ Ananas Fashion backend là API cho hệ thống e-commerce thời trang, xây b�
 - Public order lookup (order code + contact verify)
 - Wishlist (user-only)
 - Reviews (delivered-order based review flow)
+- Shopping assistant (Gemini function calling for product search/details/comparison/stock and verified store information)
 
 ### Admin side
 - Category CRUD

@@ -11,6 +11,8 @@ After running the database seeders, the following local demo accounts can be use
 | **Role** | **Email** | **Password** |
 
 | Admin | admin@example.com | Password1 |
+
+
 | Customer | customer.e2e@example.com | Password1 |
 
 ---

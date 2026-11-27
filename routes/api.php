@@ -54,6 +54,9 @@ Route::post('/vouchers/check', [\App\Http\Controllers\Api\Voucher\VoucherControl
 // Order lookup (public)
 Route::post('/orders/lookup', [\App\Http\Controllers\Api\Order\OrderLookupController::class, 'store'])
     ->middleware('throttle:10,1');
+// Shopping assistant (public, bounded by validation and rate limit)
+Route::post('/chatbot/message', [\App\Http\Controllers\Api\Chatbot\ChatbotController::class, 'message'])
+    ->middleware('throttle:8,1');
 
 // ============================================================
 // CART ROUTES (guest + user — không yêu cầu auth)

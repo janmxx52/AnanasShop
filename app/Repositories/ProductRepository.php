@@ -2,10 +2,11 @@
 
 namespace App\Repositories;
 
-use App\Models\Product;
-use App\Models\Category;
 use App\Models\Brand;
+use App\Models\Category;
+use App\Models\Product;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\DB;
 
 class ProductRepository
 {
@@ -14,9 +15,14 @@ class ProductRepository
         $query = Product::query()->where('is_active', true)
             ->with(['variants', 'images', 'category', 'brand']);
         $this->applyReviewAggregates($query);
-        $displayPriceExpression = 'CAST(COALESCE(sale_price, base_price) AS NUMERIC)';
+        // Both columns are DECIMAL in MySQL/TiDB, so sorting needs no cast.
+        $displayPriceExpression = 'COALESCE(sale_price, base_price)';
+        // SQLite's test driver does not retain DECIMAL expression affinity in comparisons.
+        $filterPriceExpression = DB::connection()->getDriverName() === 'sqlite'
+            ? 'CAST(COALESCE(sale_price, base_price) AS NUMERIC)'
+            : $displayPriceExpression;
 
-        if (!empty($filters['q'])) {
+        if (! empty($filters['q'])) {
             $q = $filters['q'];
             $query->where(function ($qb) use ($q) {
                 $qb->where('name', 'like', "%{$q}%")
@@ -24,7 +30,7 @@ class ProductRepository
             });
         }
 
-        if (!empty($filters['category'])) {
+        if (! empty($filters['category'])) {
             $cat = $filters['category'];
             if (is_numeric($cat)) {
                 $query->where('category_id', (int) $cat);
@@ -36,7 +42,7 @@ class ProductRepository
             }
         }
 
-        if (!empty($filters['brand'])) {
+        if (! empty($filters['brand'])) {
             $b = $filters['brand'];
             if (is_numeric($b)) {
                 $query->where('brand_id', (int) $b);
@@ -48,26 +54,34 @@ class ProductRepository
             }
         }
 
-        if (!empty($filters['size']) || !empty($filters['color'])) {
+        if (! empty($filters['size']) || ! empty($filters['color']) || ! empty($filters['in_stock'])) {
             $size = $filters['size'] ?? null;
             $color = $filters['color'] ?? null;
+            $inStock = ! empty($filters['in_stock']);
 
-            $query->whereHas('variants', function ($qb) use ($size, $color) {
+            $query->whereHas('variants', function ($qb) use ($size, $color, $inStock) {
                 if ($size) {
                     $qb->where('size', $size);
                 }
                 if ($color) {
                     $qb->where('color', $color);
                 }
+                if ($inStock) {
+                    $qb->where('stock', '>', 0);
+                }
             });
         }
 
-        if (!empty($filters['min_price'])) {
-            $query->whereRaw("{$displayPriceExpression} >= ?", [(float) $filters['min_price']]);
+        if (! empty($filters['on_sale'])) {
+            $query->whereNotNull('sale_price')->whereColumn('sale_price', '<', 'base_price');
         }
 
-        if (!empty($filters['max_price'])) {
-            $query->whereRaw("{$displayPriceExpression} <= ?", [(float) $filters['max_price']]);
+        if (isset($filters['min_price']) && $filters['min_price'] !== '') {
+            $query->whereRaw("{$filterPriceExpression} >= ?", [(float) $filters['min_price']]);
+        }
+
+        if (isset($filters['max_price']) && $filters['max_price'] !== '') {
+            $query->whereRaw("{$filterPriceExpression} <= ?", [(float) $filters['max_price']]);
         }
 
         $sort = $filters['sort'] ?? null;
