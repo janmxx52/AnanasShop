@@ -4,7 +4,9 @@ A full-stack fashion e-commerce platform inspired by Ananas, featuring a custome
 
 **Live Demo:** https://ananas-shop.vercel.app/  
 **Source Code:** https://github.com/janmxx52/AnanasShop
+## Database Diagram
 
+![AnanasShop Database ERD](docs/database-erd.png)
 
 After running the database seeders, the following local demo accounts can be used:
 
